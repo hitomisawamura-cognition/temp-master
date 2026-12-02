@@ -54,7 +54,7 @@ A fullstack web dashboard to monitor temperature readings from SwitchBot Meter d
    ```
 
 3. (Optional) Copy `.env.example` to `.env` and adjust:
-   - `VITE_API_URL`: backend base URL. Empty (default) = same origin; the dev server proxies `/api` to `VITE_DEV_PROXY_TARGET` (default `http://localhost:8000`).
+   - `VITE_API_URL`: backend base URL. Empty (default) = same origin; the dev server proxies `/api` to `VITE_DEV_PROXY_TARGET` (default `http://localhost:8000`). The proxy strips `X-API-Key` for remote HTTP targets; use HTTPS or a loopback target for authenticated actions.
    - `VITE_DISPLAY_NAMES`: JSON object merged over the default device display names (`src/config/displayNames.ts`).
    - `VITE_DISPLAY_NAMES_URL`: JSON file (same shape) loaded at runtime and merged on top.
 
