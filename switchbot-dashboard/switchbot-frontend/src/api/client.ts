@@ -20,10 +20,12 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(apiUrl(path), {
+async function fetchResponse(url: string | URL, init?: RequestInit): Promise<Response> {
+  const headers = new Headers(init?.headers);
+  if (!headers.has('Accept')) headers.set('Accept', 'application/json');
+  const response = await fetch(url, {
     ...init,
-    headers: { Accept: 'application/json', ...init?.headers },
+    headers,
   });
   if (!response.ok) {
     let detail = response.statusText || `HTTP ${response.status}`;
@@ -35,18 +37,47 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiError(response.status, detail);
   }
-  return (await response.json()) as T;
+  return response;
+}
+
+async function readJson<T>(response: Promise<Response>): Promise<T> {
+  return (await (await response).json()) as T;
+}
+
+async function protectedRequest(path: string, apiKey: string, init: RequestInit = {}) {
+  const url = new URL(apiUrl(path), document.baseURI);
+  if (url.protocol !== 'https:' &&
+      !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) {
+    throw new Error('HTTPS is required to send the API key to a remote backend.');
+  }
+  const headers = new Headers(init.headers);
+  headers.set('X-API-Key', apiKey);
+  return fetchResponse(url, { ...init, redirect: 'error', headers });
 }
 
 export const api = {
-  getMeters: () => request<MetersResponse>('/api/meters'),
-  getStatus: () => request<StatusResponse>('/api/status'),
+  getMeters: () => readJson<MetersResponse>(fetchResponse(apiUrl('/api/meters'))),
+  getStatus: () => readJson<StatusResponse>(fetchResponse(apiUrl('/api/status'))),
   getHistory: (deviceId: string, timeScale: TimeScale) =>
-    request<HistoryResponse>(
+    readJson<HistoryResponse>(fetchResponse(apiUrl(
       `/api/meters/${encodeURIComponent(deviceId)}/history?time_scale=${encodeURIComponent(timeScale)}`,
-    ),
-  refresh: () => request<RefreshResponse>('/api/meters/refresh', { method: 'POST' }),
-  backupUrl: () => apiUrl('/api/backup'),
+    ))),
+  refresh: (apiKey: string) =>
+    readJson<RefreshResponse>(protectedRequest('/api/meters/refresh', apiKey, { method: 'POST' })),
+  downloadBackup: async (apiKey: string) => {
+    const response = await protectedRequest('/api/backup', apiKey, {
+      headers: { Accept: 'application/x-sqlite3' },
+    });
+    const filename = /filename="(switchbot_backup_\d{8}_\d{6}\.db)"/.exec(
+      response.headers.get('Content-Disposition') ?? '',
+    )?.[1];
+    const objectUrl = URL.createObjectURL(await response.blob());
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = filename ?? 'switchbot_backup.db';
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  },
 };
 
 export function errorMessage(error: unknown): string {

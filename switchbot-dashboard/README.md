@@ -25,7 +25,8 @@ A fullstack web dashboard to monitor temperature readings from SwitchBot Meter d
    poetry install
    ```
 
-3. Copy `.env.example` to `.env` and add your SwitchBot credentials:
+3. Copy `.env.example` to `.env` and add your SwitchBot credentials and a private,
+   randomly generated `API_KEY`. The example key is not accepted.
    ```bash
    cp .env.example .env
    ```
@@ -53,7 +54,7 @@ A fullstack web dashboard to monitor temperature readings from SwitchBot Meter d
    ```
 
 3. (Optional) Copy `.env.example` to `.env` and adjust:
-   - `VITE_API_URL`: backend base URL. Empty (default) = same origin; the dev server proxies `/api` to `VITE_DEV_PROXY_TARGET` (default `http://localhost:8000`).
+   - `VITE_API_URL`: backend base URL. Empty (default) = same origin; the dev server proxies `/api` to `VITE_DEV_PROXY_TARGET` (default `http://localhost:8000`). The proxy strips `X-API-Key` for remote HTTP targets; use HTTPS or a loopback target for authenticated actions.
    - `VITE_DISPLAY_NAMES`: JSON object merged over the default device display names (`src/config/displayNames.ts`).
    - `VITE_DISPLAY_NAMES_URL`: JSON file (same shape) loaded at runtime and merged on top.
 
@@ -70,15 +71,34 @@ Other scripts: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` 
 
 The FastAPI backend serves the built `dist/` at `/` (lookup: `$STATIC_DIR`, `switchbot-backend/static/`, then `switchbot-frontend/dist/`). The Docker image builds the frontend in a `node:20-alpine` stage; set the API origin with the `VITE_API_URL` build arg (see `fly.toml`).
 
-The previous jQuery/Bootstrap 3 implementation is kept for reference in `switchbot-frontend/legacy/index.html`.
+The previous jQuery/Bootstrap 3 implementation is kept for reference only in `switchbot-frontend/legacy/index.html` and is not deployed.
 
 ## API Endpoints
 
 - `GET /api/meters` - Returns list of all meter devices with current temperature (from cache)
 - `GET /api/meters/{device_id}/history` - Returns temperature history with time_scale parameter
-- `POST /api/meters/refresh` - Triggers immediate data collection
+- `POST /api/meters/refresh` - Triggers immediate data collection (requires `X-API-Key`)
 - `GET /api/status` - Returns backend status and configuration
-- `GET /api/backup` - Downloads the SQLite database
+- `GET /api/backup` - Downloads the SQLite database (requires `X-API-Key`)
+
+## Deployment and backups
+
+- The dashboard prompts for the API key for manual refresh and backup. Set the key
+  on the backend it actually calls. Fly.io defaults to `https://snakeroom.fly.dev`;
+  when using a different API origin, allow the dashboard's origin on that backend
+  via the comma-separated `CORS_ALLOWED_ORIGINS`.
+- If you serve a locally built bundle that uses an external `VITE_API_URL` or
+  `VITE_DISPLAY_NAMES_URL`, set the same variable on the serving backend so its
+  Content Security Policy allows that origin. Docker passes through its
+  `VITE_API_URL` build argument automatically.
+- Set `BACKUP_API_KEY` to the key of `SWITCHBOT_BACKEND_URL` (default:
+  `https://temp-master.fly.dev`) before running `./backup_database.sh`. The script
+  requires curl 7.55.0+ and `file`; if `sqlite3` is installed, it also runs
+  `PRAGMA quick_check`.
+- The Docker app runs as UID/GID 10001. Before deploying with an existing
+  persistent volume, make `/data` and its SQLite files writable by UID/GID 10001
+  (for example, `chown -R 10001:10001 /data` from a privileged maintenance session).
+  A mounted volume overrides the permissions set on `/data` in the image.
 
 ## Notes
 

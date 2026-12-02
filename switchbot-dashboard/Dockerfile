@@ -18,13 +18,15 @@ RUN npm run build
 FROM python:3.12-slim
 WORKDIR /app
 
+ARG VITE_API_URL=""
+ENV VITE_API_URL=$VITE_API_URL
+
 # Install poetry
-RUN pip install poetry
+RUN pip install --no-cache-dir poetry==1.8.5
 
 # Copy and install backend dependencies
 COPY switchbot-backend/pyproject.toml switchbot-backend/poetry.lock ./
-RUN poetry config virtualenvs.create true && \
-    poetry config virtualenvs.in-project true && \
+RUN poetry config virtualenvs.create false && \
     poetry install --only main --no-root --no-interaction --no-ansi
 
 # Copy backend application code
@@ -33,6 +35,10 @@ COPY switchbot-backend/app/ ./app/
 # Vite dist/ output served at /
 COPY --from=frontend /frontend/dist/ ./static/
 
+RUN useradd --uid 10001 --create-home appuser && \
+    mkdir -p /data && chown appuser:appuser /data
+USER appuser
+
 EXPOSE 8000
 
-CMD [".venv/bin/fastapi", "run", "app/main.py", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["fastapi", "run", "app/main.py", "--host", "0.0.0.0", "--port", "8000"]

@@ -9,10 +9,11 @@ interface ControlsProps {
   onTimeScaleChange: (timeScale: TimeScale) => void;
   onRefresh: () => void;
   refreshing: boolean;
-  backupUrl: string;
+  onBackup: () => void;
+  downloadingBackup: boolean;
 }
 
-export function Controls({ timeScale, onTimeScaleChange, onRefresh, refreshing, backupUrl }: ControlsProps) {
+export function Controls({ timeScale, onTimeScaleChange, onRefresh, refreshing, onBackup, downloadingBackup }: ControlsProps) {
   return (
     <Card>
       <CardContent className="flex flex-wrap items-center gap-3">
@@ -33,8 +34,8 @@ export function Controls({ timeScale, onTimeScaleChange, onRefresh, refreshing, 
         <Button onClick={onRefresh} disabled={refreshing}>
           {refreshing ? 'Refreshing...' : 'Refresh Data'}
         </Button>
-        <Button variant="outline" onClick={() => window.open(backupUrl, '_blank', 'noopener')}>
-          Download Backup
+        <Button variant="outline" onClick={onBackup} disabled={downloadingBackup}>
+          {downloadingBackup ? 'Downloading...' : 'Download Backup'}
         </Button>
       </CardContent>
     </Card>

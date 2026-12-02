@@ -47,8 +47,12 @@ function renderApp() {
 describe('App', () => {
   beforeEach(() => {
     window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    vi.spyOn(window, 'prompt').mockReturnValue('test-key');
   });
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   it('renders meters, stale section, status bar and rate limit warning', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
@@ -130,5 +134,79 @@ describe('App', () => {
 
     await waitFor(() => expect(screen.getByTestId('error')).toHaveTextContent('Failed to fetch meters: down'));
     expect(screen.getByTestId('connection-status')).toHaveTextContent('Disconnected');
+  });
+
+  it('sends the key on refresh and keeps a 401 visible after public data reloads', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/api/meters/refresh') && init?.method === 'POST') {
+        return jsonResponse({ detail: 'Invalid or missing API key' }, { status: 401 });
+      }
+      if (url.endsWith('/api/meters')) return jsonResponse({ meters: [], last_updated: null });
+      return jsonResponse(status);
+    });
+    renderApp();
+    await screen.findByTestId('status-bar');
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh Data' }));
+
+    await screen.findByText('Failed to refresh: Invalid or missing API key');
+    const refresh = fetchMock.mock.calls.find(([input]) => String(input).endsWith('/api/meters/refresh'));
+    expect(new Headers(refresh?.[1]?.headers).get('X-API-Key')).toBe('test-key');
+    expect(refresh?.[1]?.redirect).toBe('error');
+    expect(screen.getByTestId('connection-status')).toHaveTextContent('Connected');
+  });
+
+  it.each([false, true])('shows HTTPS errors without sending protected requests (public API down: %s)', async (publicApiDown) => {
+    vi.spyOn(document, 'baseURI', 'get').mockReturnValue('http://192.168.1.9:8080/');
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (publicApiDown) return jsonResponse({ detail: 'down' }, { status: 503 });
+      if (String(input).endsWith('/api/meters')) return jsonResponse({ meters: [], last_updated: null });
+      return jsonResponse(status);
+    });
+
+    renderApp();
+    if (publicApiDown) await screen.findByText('Failed to fetch meters: down');
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh Data' }));
+    await screen.findByText('Failed to refresh: HTTPS is required to send the API key to a remote backend.');
+    fireEvent.click(screen.getByRole('button', { name: 'Download Backup' }));
+    await screen.findByText('Failed to download backup: HTTPS is required to send the API key to a remote backend.');
+
+    for (const [input, init] of fetchMock.mock.calls) {
+      expect(String(input)).not.toMatch(/\/api\/(meters\/refresh|backup)$/);
+      expect(new Headers(init?.headers).has('X-API-Key')).toBe(false);
+    }
+  });
+
+  it('downloads the authenticated SQLite response as a blob', async () => {
+    const createObjectURL = vi.fn().mockReturnValue('blob:test-backup');
+    const revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    vi.stubGlobal('URL', class extends URL {
+      static createObjectURL = createObjectURL;
+      static revokeObjectURL = revokeObjectURL;
+    });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/backup')) {
+        return new Response('SQLite format 3', {
+          headers: { 'Content-Disposition': 'attachment; filename="switchbot_backup_20260101_010101.db"' },
+        });
+      }
+      if (url.endsWith('/api/meters')) return jsonResponse({ meters: [], last_updated: null });
+      return jsonResponse(status);
+    });
+    renderApp();
+    fireEvent.click(screen.getByRole('button', { name: 'Download Backup' }));
+
+    await waitFor(() => expect(click).toHaveBeenCalledOnce());
+    const download = fetchMock.mock.calls.find(([input]) => String(input).endsWith('/api/backup'));
+    expect(new Headers(download?.[1]?.headers).get('X-API-Key')).toBe('test-key');
+    expect(download?.[1]?.redirect).toBe('error');
+    expect(createObjectURL.mock.calls[0][0].size).toBe(15);
+    expect(click.mock.contexts[0]).toMatchObject({
+      href: 'blob:test-backup',
+      download: 'switchbot_backup_20260101_010101.db',
+    });
+    await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith('blob:test-backup'), { timeout: 2000 });
   });
 });
