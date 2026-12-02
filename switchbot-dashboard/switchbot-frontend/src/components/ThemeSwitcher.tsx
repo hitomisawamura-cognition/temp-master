@@ -39,8 +39,8 @@ export function ThemeSwitcher() {
             title={`${option.label}（${option.description}）`}
             onClick={() => setTheme(option.id)}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              selected ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+              'inline-flex items-center gap-1.5 rounded-[0.25rem] px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+              selected ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
             )}
           >
             {ICONS[option.id]}

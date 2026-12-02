@@ -22,13 +22,13 @@ export default function App() {
       ? `Failed to fetch status: ${errorMessage(status.error)}`
       : null;
   const hasData = meters.isSuccess && status.isSuccess;
-  const connected = hasData && !fetchError;
   const loading = (meters.isPending || status.isPending) && !fetchError;
   const lastRefresh = hasData ? new Date(Math.max(meters.dataUpdatedAt, status.dataUpdatedAt)) : null;
-  // Like the legacy dashboard, a successful data load after a failed refresh clears the error.
+  // A successful data load after a failed refresh clears the error.
   const refreshFailedSinceLastLoad =
-    refresh.isError && (!hasData || Math.min(meters.dataUpdatedAt, status.dataUpdatedAt) < refresh.submittedAt);
+    refresh.isError && (!hasData || Math.min(meters.dataUpdatedAt, status.dataUpdatedAt) <= refresh.submittedAt);
   const error = fetchError ?? (refreshFailedSinceLastLoad ? `Failed to refresh: ${errorMessage(refresh.error)}` : null);
+  const connected = hasData && !error;
 
   return (
     <div className="min-h-screen bg-background text-foreground transition-colors">

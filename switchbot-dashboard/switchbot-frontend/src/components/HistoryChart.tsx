@@ -29,11 +29,17 @@ interface HistoryChartProps {
 function chartPalette(theme: ThemeId) {
   return {
     theme,
-    temperature: readThemeColor('--chart-temperature', '#d9534f'),
-    temperatureFill: readThemeColor('--chart-temperature', 'rgba(217, 83, 79, 0.15)', 0.15),
-    humidity: readThemeColor('--chart-humidity', '#5bc0de'),
-    grid: readThemeColor('--chart-grid', 'rgba(0, 0, 0, 0.05)'),
-    tick: readThemeColor('--muted-foreground', '#777'),
+    temperature: readThemeColor('--chart-temperature'),
+    temperatureFill: readThemeColor('--chart-temperature', 0.15),
+    humidity: readThemeColor('--chart-humidity'),
+    grid: readThemeColor('--chart-grid'),
+    border: readThemeColor('--border'),
+    ticks: {
+      color: readThemeColor('--muted-foreground'),
+      backdropColor: readThemeColor('--card', 0.75),
+    },
+    tooltipBackground: readThemeColor('--card'),
+    tooltipText: readThemeColor('--card-foreground'),
   };
 }
 
@@ -67,6 +73,8 @@ export function HistoryChart({ deviceId, timeScale }: HistoryChartProps) {
           yAxisID: 'y1',
           borderColor: palette.humidity,
           backgroundColor: palette.humidity,
+          pointBackgroundColor: palette.humidity,
+          pointBorderColor: palette.humidity,
           borderWidth: 1.5,
           borderDash: [4, 3],
           pointRadius: 0,
@@ -83,15 +91,25 @@ export function HistoryChart({ deviceId, timeScale }: HistoryChartProps) {
     () => ({
       responsive: true,
       maintainAspectRatio: false,
+      color: palette.ticks.color,
+      backgroundColor: palette.tooltipBackground,
+      borderColor: palette.border,
       animation: { duration: 300 },
       interaction: { mode: 'index', intersect: false },
       plugins: {
         legend: {
           display: true,
           position: 'bottom',
-          labels: { color: palette.tick, boxWidth: 10, boxHeight: 10, font: { size: 10 } },
+          labels: { color: palette.ticks.color, boxWidth: 10, boxHeight: 10, font: { size: 10 } },
         },
         tooltip: {
+          backgroundColor: palette.tooltipBackground,
+          multiKeyBackground: palette.tooltipBackground,
+          titleColor: palette.tooltipText,
+          bodyColor: palette.tooltipText,
+          footerColor: palette.tooltipText,
+          borderColor: palette.border,
+          borderWidth: 1,
           callbacks: {
             label: (item) => {
               const value = item.parsed.y;
@@ -104,13 +122,15 @@ export function HistoryChart({ deviceId, timeScale }: HistoryChartProps) {
       scales: {
         x: {
           grid: { color: palette.grid },
-          ticks: { maxTicksLimit: 8, color: palette.tick, font: { size: 10 } },
+          border: { color: palette.border },
+          ticks: { ...palette.ticks, maxTicksLimit: 8, font: { size: 10 } },
         },
         y: {
           position: 'left',
           grid: { color: palette.grid },
+          border: { color: palette.border },
           ticks: {
-            color: palette.tick,
+            ...palette.ticks,
             font: { size: 10 },
             callback(value, index, ticks) {
               return `${Ticks.formatters.numeric.call(this, Number(value), index, ticks)}°`;
@@ -121,8 +141,9 @@ export function HistoryChart({ deviceId, timeScale }: HistoryChartProps) {
           position: 'right',
           suggestedMin: 0,
           suggestedMax: 100,
-          grid: { drawOnChartArea: false },
-          ticks: { color: palette.tick, font: { size: 10 }, callback: (value) => `${value}%` },
+          grid: { color: palette.grid, drawOnChartArea: false },
+          border: { color: palette.border },
+          ticks: { ...palette.ticks, font: { size: 10 }, callback: (value) => `${value}%` },
         },
       },
     }),
