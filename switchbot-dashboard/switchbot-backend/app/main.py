@@ -821,7 +821,7 @@ def register_spa_routes(target: FastAPI, static_dir: Path) -> None:
         file_path = (static_dir / full_path).resolve()
         if not file_path.is_relative_to(static_dir):
             return index
-        if full_path and file_path.is_file():
+        if full_path and file_path.is_file() and file_path != index.path:
             if file_path.is_relative_to(assets_dir):
                 return FileResponse(file_path, headers={"Cache-Control": ASSET_CACHE_CONTROL})
             return FileResponse(file_path)

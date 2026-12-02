@@ -51,8 +51,9 @@ class TestResolveStaticDir:
 
 
 class TestServeSpa:
-    def test_root_serves_index_without_cache(self, spa_client: TestClient):
-        response = spa_client.get("/")
+    @pytest.mark.parametrize("path", ["/", "/index.html"])
+    def test_index_is_served_without_cache(self, spa_client: TestClient, path: str):
+        response = spa_client.get(path)
         assert response.status_code == 200
         assert 'id=root' in response.text
         assert response.headers["cache-control"] == INDEX_CACHE_CONTROL
