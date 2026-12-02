@@ -69,6 +69,7 @@ export default function App() {
             <span>{error}</span>
           </Alert>
         )}
+        {fetchError && refreshBlocked && <Alert variant="danger">{refreshError}</Alert>}
         {backupError && <Alert variant="danger">{backupError}</Alert>}
 
         {meters.data && <MeterGrid meters={meters.data.meters ?? []} timeScale={timeScale} resolveName={resolveName} />}

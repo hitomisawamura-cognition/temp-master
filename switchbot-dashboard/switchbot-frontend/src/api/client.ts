@@ -20,10 +20,10 @@ export class ApiError extends Error {
   }
 }
 
-async function fetchResponse(path: string, init?: RequestInit): Promise<Response> {
+async function fetchResponse(url: string | URL, init?: RequestInit): Promise<Response> {
   const headers = new Headers(init?.headers);
   if (!headers.has('Accept')) headers.set('Accept', 'application/json');
-  const response = await fetch(apiUrl(path), {
+  const response = await fetch(url, {
     ...init,
     headers,
   });
@@ -45,23 +45,23 @@ async function readJson<T>(response: Promise<Response>): Promise<T> {
 }
 
 async function protectedRequest(path: string, apiKey: string, init: RequestInit = {}) {
-  const url = new URL(apiUrl(path), window.location.href);
+  const url = new URL(apiUrl(path), document.baseURI);
   if (url.protocol !== 'https:' &&
       !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) {
     throw new Error('HTTPS is required to send the API key to a remote backend.');
   }
   const headers = new Headers(init.headers);
   headers.set('X-API-Key', apiKey);
-  return fetchResponse(path, { ...init, redirect: 'error', headers });
+  return fetchResponse(url, { ...init, redirect: 'error', headers });
 }
 
 export const api = {
-  getMeters: () => readJson<MetersResponse>(fetchResponse('/api/meters')),
-  getStatus: () => readJson<StatusResponse>(fetchResponse('/api/status')),
+  getMeters: () => readJson<MetersResponse>(fetchResponse(apiUrl('/api/meters'))),
+  getStatus: () => readJson<StatusResponse>(fetchResponse(apiUrl('/api/status'))),
   getHistory: (deviceId: string, timeScale: TimeScale) =>
-    readJson<HistoryResponse>(fetchResponse(
+    readJson<HistoryResponse>(fetchResponse(apiUrl(
       `/api/meters/${encodeURIComponent(deviceId)}/history?time_scale=${encodeURIComponent(timeScale)}`,
-    )),
+    ))),
   refresh: (apiKey: string) =>
     readJson<RefreshResponse>(protectedRequest('/api/meters/refresh', apiKey, { method: 'POST' })),
   downloadBackup: async (apiKey: string) => {

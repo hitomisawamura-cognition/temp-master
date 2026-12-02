@@ -156,6 +156,27 @@ describe('App', () => {
     expect(screen.getByTestId('connection-status')).toHaveTextContent('Connected');
   });
 
+  it.each([false, true])('shows HTTPS errors without sending protected requests (public API down: %s)', async (publicApiDown) => {
+    vi.spyOn(document, 'baseURI', 'get').mockReturnValue('http://192.168.1.9:8080/');
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (publicApiDown) return jsonResponse({ detail: 'down' }, { status: 503 });
+      if (String(input).endsWith('/api/meters')) return jsonResponse({ meters: [], last_updated: null });
+      return jsonResponse(status);
+    });
+
+    renderApp();
+    if (publicApiDown) await screen.findByText('Failed to fetch meters: down');
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh Data' }));
+    await screen.findByText('Failed to refresh: HTTPS is required to send the API key to a remote backend.');
+    fireEvent.click(screen.getByRole('button', { name: 'Download Backup' }));
+    await screen.findByText('Failed to download backup: HTTPS is required to send the API key to a remote backend.');
+
+    for (const [input, init] of fetchMock.mock.calls) {
+      expect(String(input)).not.toMatch(/\/api\/(meters\/refresh|backup)$/);
+      expect(new Headers(init?.headers).has('X-API-Key')).toBe(false);
+    }
+  });
+
   it('downloads the authenticated SQLite response as a blob', async () => {
     const createObjectURL = vi.fn().mockReturnValue('blob:test-backup');
     const revokeObjectURL = vi.fn();
