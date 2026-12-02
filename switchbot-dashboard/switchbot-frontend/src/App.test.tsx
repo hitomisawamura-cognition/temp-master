@@ -161,15 +161,18 @@ describe('App', () => {
     ));
   });
 
-  it('updates chart grid, axis and dataset colors when switching to dark mode', async () => {
+  it('updates chart grid, axis, dataset and tooltip colors when switching to dark mode', async () => {
     const style = document.createElement('style');
     style.textContent = `
-      [data-theme="light"] { --chart-grid: 214 24% 90%; }
+      [data-theme="light"] { --chart-grid: 214 24% 90%; --card: 0 0% 100%; }
       [data-theme="dark"] {
         --chart-grid: 223 22% 22%;
         --border: 223 22% 28%;
         --muted-foreground: 215 20% 68%;
+        --card: 222 28% 13%;
+        --card-foreground: 210 40% 96%;
         --chart-temperature: 350 90% 66%;
+        --chart-humidity: 190 90% 55%;
       }
     `;
     document.head.append(style);
@@ -183,7 +186,9 @@ describe('App', () => {
 
       renderApp();
       await screen.findByTestId('history-chart');
-      expect(vi.mocked(Line).mock.lastCall?.[0].options?.scales?.x?.grid?.color).toBe('hsl(214 24% 90%)');
+      const lightOptions = vi.mocked(Line).mock.lastCall?.[0].options;
+      expect(lightOptions?.scales?.x?.grid?.color).toBe('hsl(214 24% 90%)');
+      expect(lightOptions?.plugins?.tooltip?.multiKeyBackground).toBe('hsl(0 0% 100%)');
 
       fireEvent.click(screen.getByRole('radio', { name: /dark/i }));
 
@@ -191,8 +196,15 @@ describe('App', () => {
       const chart = vi.mocked(Line).mock.lastCall?.[0];
       expect(chart?.options?.scales?.x?.grid?.color).toBe('hsl(223 22% 22%)');
       expect(chart?.options?.scales?.y?.ticks?.color).toBe('hsl(215 20% 68%)');
+      expect(chart?.options?.scales?.y?.ticks?.backdropColor).toBe('hsl(222 28% 13% / 0.75)');
       expect(chart?.options?.scales?.y1?.border?.color).toBe('hsl(223 22% 28%)');
       expect(chart?.data.datasets[0]?.backgroundColor).toBe('hsl(350 90% 66% / 0.15)');
+      expect(chart?.data.datasets[1]?.pointBackgroundColor).toBe('hsl(190 90% 55%)');
+      expect(chart?.options?.plugins?.tooltip).toMatchObject({
+        backgroundColor: 'hsl(222 28% 13%)',
+        multiKeyBackground: 'hsl(222 28% 13%)',
+        footerColor: 'hsl(210 40% 96%)',
+      });
     } finally {
       style.remove();
     }
