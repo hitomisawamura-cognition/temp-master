@@ -8,7 +8,7 @@ import './index.css';
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      // Match the legacy dashboard: surface failures immediately and rely on the 30s poll to recover.
+      // Surface failures immediately and rely on the 30s poll to recover.
       retry: false,
       refetchOnWindowFocus: false,
     },

@@ -70,8 +70,6 @@ Other scripts: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` 
 
 The FastAPI backend serves the built `dist/` at `/` (lookup: `$STATIC_DIR`, `switchbot-backend/static/`, then `switchbot-frontend/dist/`). The Docker image builds the frontend in a `node:20-alpine` stage; set the API origin with the `VITE_API_URL` build arg (see `fly.toml`).
 
-The previous jQuery/Bootstrap 3 implementation is kept for reference in `switchbot-frontend/legacy/index.html`.
-
 ## API Endpoints
 
 - `GET /api/meters` - Returns list of all meter devices with current temperature (from cache)
