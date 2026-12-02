@@ -354,6 +354,16 @@ def test_dashboard_inline_script_matches_content_security_policy(client):
     response = client.get("/healthz")
 
     assert f"'sha384-{script_hash}'" in response.headers["Content-Security-Policy"]
+    assert "script-src 'self'" in response.headers["Content-Security-Policy"]
+    assert "style-src 'self'" in response.headers["Content-Security-Policy"]
+
+
+def test_dashboard_csp_allows_configured_external_api(client, monkeypatch):
+    monkeypatch.setenv("VITE_API_URL", "https://api.example.com:8443/v1/")
+    monkeypatch.setenv("VITE_DISPLAY_NAMES_URL", "https://config.example.com/names.json")
+
+    policy = client.get("/healthz").headers["Content-Security-Policy"]
+    assert "connect-src 'self' https://api.example.com:8443 https://config.example.com https://snakeroom.fly.dev;" in policy
 
 
 class TestGetStatusEndpoint:
