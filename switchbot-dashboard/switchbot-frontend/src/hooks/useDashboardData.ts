@@ -32,11 +32,13 @@ export function useHistory(deviceId: string, timeScale: TimeScale, enabled = tru
   });
 }
 
-/** POST /api/meters/refresh, then refetch everything (like the legacy "Refresh Data" button). */
+/** POST /api/meters/refresh, then refetch independently of the button state. */
 export function useRefreshMeters() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: api.refresh,
-    onSettled: () => queryClient.invalidateQueries(),
+    onSettled: () => {
+      void queryClient.invalidateQueries();
+    },
   });
 }

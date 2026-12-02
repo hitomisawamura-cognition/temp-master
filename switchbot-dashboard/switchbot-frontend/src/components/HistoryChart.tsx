@@ -29,11 +29,14 @@ interface HistoryChartProps {
 function chartPalette(theme: ThemeId) {
   return {
     theme,
-    temperature: readThemeColor('--chart-temperature', '#d9534f'),
-    temperatureFill: readThemeColor('--chart-temperature', 'rgba(217, 83, 79, 0.15)', 0.15),
-    humidity: readThemeColor('--chart-humidity', '#5bc0de'),
-    grid: readThemeColor('--chart-grid', 'rgba(0, 0, 0, 0.05)'),
-    tick: readThemeColor('--muted-foreground', '#777'),
+    temperature: readThemeColor('--chart-temperature'),
+    temperatureFill: readThemeColor('--chart-temperature', 0.15),
+    humidity: readThemeColor('--chart-humidity'),
+    grid: readThemeColor('--chart-grid'),
+    border: readThemeColor('--border'),
+    tick: readThemeColor('--muted-foreground'),
+    tooltipBackground: readThemeColor('--card'),
+    tooltipText: readThemeColor('--card-foreground'),
   };
 }
 
@@ -92,6 +95,11 @@ export function HistoryChart({ deviceId, timeScale }: HistoryChartProps) {
           labels: { color: palette.tick, boxWidth: 10, boxHeight: 10, font: { size: 10 } },
         },
         tooltip: {
+          backgroundColor: palette.tooltipBackground,
+          titleColor: palette.tooltipText,
+          bodyColor: palette.tooltipText,
+          borderColor: palette.border,
+          borderWidth: 1,
           callbacks: {
             label: (item) => {
               const value = item.parsed.y;
@@ -104,11 +112,13 @@ export function HistoryChart({ deviceId, timeScale }: HistoryChartProps) {
       scales: {
         x: {
           grid: { color: palette.grid },
+          border: { color: palette.border },
           ticks: { maxTicksLimit: 8, color: palette.tick, font: { size: 10 } },
         },
         y: {
           position: 'left',
           grid: { color: palette.grid },
+          border: { color: palette.border },
           ticks: {
             color: palette.tick,
             font: { size: 10 },
@@ -121,7 +131,8 @@ export function HistoryChart({ deviceId, timeScale }: HistoryChartProps) {
           position: 'right',
           suggestedMin: 0,
           suggestedMax: 100,
-          grid: { drawOnChartArea: false },
+          grid: { color: palette.grid, drawOnChartArea: false },
+          border: { color: palette.border },
           ticks: { color: palette.tick, font: { size: 10 }, callback: (value) => `${value}%` },
         },
       },

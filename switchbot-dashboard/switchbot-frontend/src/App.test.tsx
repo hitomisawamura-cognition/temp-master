@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Line } from 'react-chartjs-2';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { ThemeProvider } from './theme/ThemeProvider';
 
-vi.mock('react-chartjs-2', () => ({ Line: () => <canvas data-testid="history-chart" /> }));
+vi.mock('react-chartjs-2', () => ({ Line: vi.fn(() => <canvas data-testid="history-chart" />) }));
 
 const now = Date.now();
 const meters = [
@@ -47,6 +48,7 @@ function renderApp() {
 describe('App', () => {
   beforeEach(() => {
     window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    localStorage.clear();
   });
   afterEach(() => vi.restoreAllMocks());
 
@@ -69,6 +71,7 @@ describe('App', () => {
 
     const stale = screen.getByTestId('stale-meters');
     expect(within(stale).getByText('Garage')).toBeInTheDocument();
+    expect(within(stale).getByText('7日以上未更新')).toBeInTheDocument();
     expect(within(stale).getByText('値がありません（データ未受信）')).toBeInTheDocument();
 
     expect(await screen.findByTestId('history-chart')).toBeInTheDocument();
@@ -86,6 +89,8 @@ describe('App', () => {
 
   it('clears a refresh error once meters and status reload successfully', async () => {
     let metersCalls = 0;
+    let finishReload!: () => void;
+    const reload = new Promise<void>((resolve) => { finishReload = resolve; });
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
       if (url.endsWith('/api/meters/refresh') && init?.method === 'POST') {
@@ -93,6 +98,7 @@ describe('App', () => {
       }
       if (url.endsWith('/api/meters')) {
         metersCalls += 1;
+        if (metersCalls > 1) await reload;
         return jsonResponse({ meters, last_updated: null });
       }
       if (url.endsWith('/api/status')) return jsonResponse(status);
@@ -104,6 +110,10 @@ describe('App', () => {
     await screen.findByText('第1蒸留塔 (T-101)');
     fireEvent.click(screen.getByRole('button', { name: /Refresh Data/ }));
 
+    expect(await screen.findByTestId('error')).toHaveTextContent('Failed to refresh: Internal Server Error');
+    expect(screen.getByTestId('connection-status')).toHaveTextContent('Disconnected');
+    expect(screen.getByRole('button', { name: 'Refresh Data' })).toBeEnabled();
+    finishReload();
     await waitFor(() => expect(metersCalls).toBeGreaterThanOrEqual(2));
     await waitFor(() => expect(screen.queryByTestId('error')).not.toBeInTheDocument());
     expect(screen.getByTestId('connection-status')).toHaveTextContent('Connected');
@@ -130,5 +140,61 @@ describe('App', () => {
 
     await waitFor(() => expect(screen.getByTestId('error')).toHaveTextContent('Failed to fetch meters: down'));
     expect(screen.getByTestId('connection-status')).toHaveTextContent('Disconnected');
+  });
+
+  it('switches active meter history from the default day to the selected range', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/meters')) return jsonResponse({ meters, last_updated: null });
+      if (url.endsWith('/api/status')) return jsonResponse(status);
+      return jsonResponse({ device_id: 'A1', history: [] });
+    });
+
+    renderApp();
+    const range = screen.getByLabelText('Time Range:');
+    expect(range).toHaveValue('day');
+    await screen.findByTestId('history-chart');
+
+    fireEvent.change(range, { target: { value: 'week' } });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/api/meters/A1/history?time_scale=week'), expect.anything(),
+    ));
+  });
+
+  it('updates chart grid, axis and dataset colors when switching to dark mode', async () => {
+    const style = document.createElement('style');
+    style.textContent = `
+      [data-theme="light"] { --chart-grid: 214 24% 90%; }
+      [data-theme="dark"] {
+        --chart-grid: 223 22% 22%;
+        --border: 223 22% 28%;
+        --muted-foreground: 215 20% 68%;
+        --chart-temperature: 350 90% 66%;
+      }
+    `;
+    document.head.append(style);
+    try {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.endsWith('/api/meters')) return jsonResponse({ meters, last_updated: null });
+        if (url.endsWith('/api/status')) return jsonResponse(status);
+        return jsonResponse({ device_id: 'A1', time_scale: 'day', history: [] });
+      });
+
+      renderApp();
+      await screen.findByTestId('history-chart');
+      expect(vi.mocked(Line).mock.lastCall?.[0].options?.scales?.x?.grid?.color).toBe('hsl(214 24% 90%)');
+
+      fireEvent.click(screen.getByRole('radio', { name: /dark/i }));
+
+      expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+      const chart = vi.mocked(Line).mock.lastCall?.[0];
+      expect(chart?.options?.scales?.x?.grid?.color).toBe('hsl(223 22% 22%)');
+      expect(chart?.options?.scales?.y?.ticks?.color).toBe('hsl(215 20% 68%)');
+      expect(chart?.options?.scales?.y1?.border?.color).toBe('hsl(223 22% 28%)');
+      expect(chart?.data.datasets[0]?.backgroundColor).toBe('hsl(350 90% 66% / 0.15)');
+    } finally {
+      style.remove();
+    }
   });
 });

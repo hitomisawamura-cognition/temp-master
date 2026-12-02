@@ -40,8 +40,8 @@ export function applyTheme(theme: ThemeId): void {
 }
 
 /** Reads an HSL-triplet CSS variable (e.g. `--chart-temperature`) as a CSS color. */
-export function readThemeColor(name: string, fallback: string, alpha = 1): string {
+export function readThemeColor(name: string, alpha = 1): string | undefined {
   const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  if (!value) return fallback;
+  if (!value) return undefined;
   return alpha === 1 ? `hsl(${value})` : `hsl(${value} / ${alpha})`;
 }
