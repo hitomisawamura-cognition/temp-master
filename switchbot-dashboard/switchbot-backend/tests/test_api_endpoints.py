@@ -366,6 +366,14 @@ def test_dashboard_csp_allows_configured_external_api(client, monkeypatch):
     assert "connect-src 'self' https://api.example.com:8443 https://config.example.com https://snakeroom.fly.dev;" in policy
 
 
+def test_dashboard_csp_allows_scheme_relative_frontend_urls(client, monkeypatch):
+    monkeypatch.setenv("VITE_API_URL", "//api.example.com:8443/v1/")
+    monkeypatch.setenv("VITE_DISPLAY_NAMES_URL", "//config.example.com/names.json")
+
+    policy = client.get("/healthz").headers["Content-Security-Policy"]
+    assert "connect-src 'self' https://api.example.com:8443 https://config.example.com https://snakeroom.fly.dev;" in policy
+
+
 class TestGetStatusEndpoint:
     def test_get_status_configured(self, client, reset_data_store):
         with patch.object(main_module, "SWITCHBOT_TOKEN", "test-token"), \

@@ -44,7 +44,8 @@ def frontend_connect_sources() -> str:
     origins = {"https://snakeroom.fly.dev"}
     for variable in ("VITE_API_URL", "VITE_DISPLAY_NAMES_URL"):
         try:
-            url = urlsplit(os.getenv(variable, "").strip())
+            value = os.getenv(variable, "").strip()
+            url = urlsplit(f"https:{value}" if value.startswith("//") else value)
         except ValueError:
             continue
         if url.scheme in {"http", "https"} and re.fullmatch(r"[a-zA-Z0-9.\[\]:-]+", url.netloc):
